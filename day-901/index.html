@@ -27,15 +27,25 @@ let id=0,seq=0,yaw,pitch,zoom,dirty=false,auto=false,start=0,loaded=0,tex,frame=
 const angle=x=>(x/520-.5)*2*pi,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const p=g.createProgram();function shader(type,src){let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(p,s)}
 shader(g.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}');
-shader(g.FRAGMENT_SHADER,`precision highp float;varying vec2 v;uniform vec4 cam;uniform sampler2D img;
-void main(){vec2 q=v*cam.zw;float h=cos(cam.y)-q.y*sin(cam.y);float z=sin(cam.y)+q.y*cos(cam.y);
-float u=fract(.5+(atan(q.x,h)+cam.x)/6.283185307);float t=.5-atan(z,length(vec2(q.x,h)))/3.141592654;gl_FragColor=texture2D(img,vec2(u,t));}`);
-g.linkProgram(p);g.useProgram(p);let b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);let a=g.getAttribLocation(p,'a');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);let cam=g.getUniformLocation(p,'cam');
-function resize(){let r=Math.min(devicePixelRatio,2,3200/Math.max(innerWidth,innerHeight));c.width=innerWidth*r;c.height=innerHeight*r;g.viewport(0,0,c.width,c.height);dirty=true}
+// 缩小时按屏幕像素多点取样（taps×taps，间距不超过 1 个贴图像素），放大时用三次插值；不建 mipmap，不增加显存
+shader(g.FRAGMENT_SHADER,`precision highp float;varying vec2 v;uniform vec4 cam;uniform vec2 px,size;uniform float taps;uniform sampler2D img;
+vec2 look(vec2 s){vec2 q=s*cam.zw;float h=cos(cam.y)-q.y*sin(cam.y),z=sin(cam.y)+q.y*cos(cam.y);
+return vec2(fract(.5+(atan(q.x,h)+cam.x)/6.283185307),.5-atan(z,length(vec2(q.x,h)))/3.141592654);}
+vec3 at(vec2 t){return texture2D(img,vec2(fract(t.x/size.x),t.y/size.y)).rgb;}
+vec3 cubic(vec2 uv){vec2 t=uv*size,c=floor(t-.5)+.5,f=t-c;
+vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=c+w2/w,a=c-1.,b=c+2.;
+vec3 o=(at(vec2(a.x,a.y))*w0.x+at(vec2(m.x,a.y))*w.x+at(vec2(b.x,a.y))*w3.x)*w0.y+(at(vec2(a.x,m.y))*w0.x+at(m)*w.x+at(vec2(b.x,m.y))*w3.x)*w.y+(at(vec2(a.x,b.y))*w0.x+at(vec2(m.x,b.y))*w.x+at(vec2(b.x,b.y))*w3.x)*w3.y;
+vec3 p=at(c),q=at(c+vec2(1,0)),r=at(c+vec2(0,1)),s=at(c+1.);return clamp(o,min(min(p,q),min(r,s)),max(max(p,q),max(r,s)));}
+void main(){if(taps<1.5){gl_FragColor=vec4(cubic(look(v)),1.);return;}
+vec3 o=vec3(0.);for(int i=0;i<6;i++){if(float(i)>=taps)break;for(int j=0;j<6;j++){if(float(j)>=taps)break;
+o+=texture2D(img,look(v+((vec2(float(i),float(j))+.5)/taps-.5)*px)).rgb;}}gl_FragColor=vec4(o/(taps*taps),1.);}`);
+g.linkProgram(p);g.useProgram(p);let b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);let a=g.getAttribLocation(p,'a');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);let [cam,pxU,sizeU,tapsU]=['cam','px','size','taps'].map(k=>g.getUniformLocation(p,k)),texW=2048;
+function resize(){let r=Math.min(devicePixelRatio,2,3200/Math.max(innerWidth,innerHeight));c.width=Math.max(1,Math.round(innerWidth*r));c.height=Math.max(1,Math.round(innerHeight*r));g.viewport(0,0,c.width,c.height);dirty=true}
 onresize=resize;resize();
 function draw(){
  let ar=innerWidth/innerHeight,ty=zoom/Math.max(1,ar/1.7),tx=ty*ar;
- g.uniform4f(cam,yaw,pitch,tx,ty);g.drawArrays(g.TRIANGLES,0,3);
+ const texels=texW*ty/pi/c.height; // 画面中心每个屏幕像素覆盖的贴图像素数
+ g.uniform4f(cam,yaw,pitch,tx,ty);g.uniform2f(pxU,2/c.width,2/c.height);g.uniform2f(sizeU,texW,texW/2);g.uniform1f(tapsU,clamp(Math.ceil(texels-.05),1,6));g.drawArrays(g.TRIANGLES,0,3);
  [...$('spots').children].forEach((el,i)=>{let d=angle(links[id][i][1])-yaw,h=Math.cos(d),z=-.22,dep=h*Math.cos(pitch)+z*Math.sin(pitch),x=(1+Math.sin(d)/dep/tx)*innerWidth/2,y=(1-(z*Math.cos(pitch)-h*Math.sin(pitch))/dep/ty)*innerHeight/2;el.hidden=dep<=0||x<51||x>innerWidth-51||y<85||y>innerHeight-99;el.style.left=x+'px';el.style.top=y+'px'})
 }
 function tick(now){if(auto&&loaded){yaw+=Math.min(50,now-frame)*.000115;dirty=true;if(now-start>9500)go(id%11+1,true)}frame=now;if(dirty&&loaded){draw();dirty=false}requestAnimationFrame(tick)}requestAnimationFrame(tick);
@@ -64,14 +74,14 @@ function failed(token,w){
 }
 $('msg').onclick=()=>chooseTime(mode);
 function request(n,w){
- let ticket=seq,rev=location.protocol==='file:'?'':[2,3,4].includes(n)?'?rev=vacuum1':'';
+ let ticket=seq,rev=location.protocol==='file:'?'':mode!=='day'?'?rev=edge1':[2,3,4].includes(n)?'?rev=vacuum1':'';
  if(mode!=='day'&&location.protocol!=='file:'){loadPano(n,w,mode+'/'+n+'-'+w+'.jpg'+rev,mode);return}
  let s=document.createElement('script');s.src=(mode==='day'?'data/':mode+'/')+n+'-'+w+'.js'+rev;s.onload=()=>s.remove();s.onerror=()=>{s.remove();failed(ticket,w)};document.head.append(s)}
 function loadPano(n,w,url,source=false){const sourceMode=typeof source==='boolean'?(source?'night':'day'):source;if(mode!==sourceMode||id!==n||loaded>=w)return;let token=seq,im=new Image();im.onload=()=>{
  if(token!==seq||loaded>=w)return;
- let max=g.getParameter(g.MAX_TEXTURE_SIZE),src=im;if(w>max){src=document.createElement('canvas');src.width=max;src.height=max/2;src.getContext('2d').drawImage(im,0,0,max,max/2)}
+ let max=g.getParameter(g.MAX_TEXTURE_SIZE),src=im;if(w>max){src=document.createElement('canvas');src.width=max;src.height=max/2;let q=src.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(im,0,0,max,max/2)}
  if(transition&&tex&&c.animate)fade();transition=false;if(tex)g.deleteTexture(tex);tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,src);
- loaded=w;dirty=true;c.style.opacity=1;$('msg').hidden=true;$('quality').textContent=w===2048?'预览 · 加载中':src.width+' × '+src.height;
+ texW=src.width;loaded=w;dirty=true;c.style.opacity=1;$('msg').hidden=true;$('quality').textContent=w===2048?'预览 · 加载中':src.width+' × '+src.height;
  if(w===2048)setTimeout(()=>{if(token===seq)request(n,10880)},120)
 };im.onerror=()=>failed(token,w);im.src=url}
 function go(n,keep=false,same=false){stopFade();transition=same&&!!loaded;if(!keep)setAuto(false);id=n;seq++;loaded=0;if(!same)home();$('msg').hidden=true;start=performance.now();$('gallery').hidden=true;$('room').textContent=names[n];$('quality').textContent='加载'+$(mode).textContent+'…';$('num').textContent=('0'+id).slice(-2)+' / 11';c.style.opacity=transition?1:.38;$('spots').replaceChildren();
