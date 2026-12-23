@@ -36,7 +36,7 @@ function draw(){
 }
 function tick(now){if(auto&&loaded){yaw+=Math.min(50,now-frame)*.000115;dirty=true;if(now-start>9500)go(id%11+1,true)}frame=now;if(dirty&&loaded){draw();dirty=false}requestAnimationFrame(tick)}requestAnimationFrame(tick);
 function setAuto(on){auto=on;start=performance.now();$('play').textContent=on?'Ⅱ 暂停漫游':'▷ 自动漫游';$('play').classList.toggle('on',on)}
-function home(){stopFade();yaw=angle(centers[id]);pitch=([5,7,10,11].includes(id)?-.29:-.13);zoom=.72;dirty=true}
+function home(){stopFade();yaw=angle(centers[id]);pitch=([5,7,10,11].includes(id)?-.29:-.13);zoom=.72*Math.exp(.12);dirty=true}
 
 let nightMode=false,transition=false,fadeAnim;
 function chooseTime(value){
