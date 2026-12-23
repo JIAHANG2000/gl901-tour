@@ -74,7 +74,7 @@ function failed(token,w){
 }
 $('msg').onclick=()=>chooseTime(mode);
 function request(n,w){
- let ticket=seq,rev=location.protocol==='file:'?'':mode!=='day'?'?rev=edge1':[2,3,4].includes(n)?'?rev=vacuum1':'';
+ let ticket=seq,rev=location.protocol==='file:'?'':mode!=='day'?([2,3,4].includes(n)?'?rev=plant1':'?rev=edge1'):[2,3,4].includes(n)?'?rev=vacuum1':'';
  if(mode!=='day'&&location.protocol!=='file:'){loadPano(n,w,mode+'/'+n+'-'+w+'.jpg'+rev,mode);return}
  let s=document.createElement('script');s.src=(mode==='day'?'data/':mode+'/')+n+'-'+w+'.js'+rev;s.onload=()=>s.remove();s.onerror=()=>{s.remove();failed(ticket,w)};document.head.append(s)}
 function loadPano(n,w,url,source=false){const sourceMode=typeof source==='boolean'?(source?'night':'day'):source;if(mode!==sourceMode||id!==n||loaded>=w)return;let token=seq,im=new Image();im.onload=()=>{
