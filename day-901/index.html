@@ -1,10 +1,18 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>绿地东方 901 · 日景漫游</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>绿地东方 901 · 日夜漫游</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#292721;color:white;font:14px "Microsoft Yahei",sans-serif;overflow:hidden;user-select:none}canvas,#spots,body:after{position:fixed;inset:0;width:100%;height:100%}canvas{cursor:grab;touch-action:none;transition:opacity .25s}canvas:active{cursor:grabbing}#spots,body:after{pointer-events:none}body:after{content:"";background:linear-gradient(#15130969,transparent 21%,transparent 70%,#0c090672);z-index:1}header,nav,#tools,#gallery,#msg{position:fixed;z-index:2}header{top:5%;left:4%;text-shadow:0 1px 8px #25180880;pointer-events:none}small{letter-spacing:3px;font-size:12px}h1{font:normal 32px SimSun,serif;letter-spacing:5px;margin:10px 0}button{border:0;color:inherit;cursor:pointer;background:none;font:inherit;border-radius:40px;padding:12px 16px;white-space:nowrap}button:hover,button.on{background:#fff2;color:#ffe6b4}nav,#tools,#gallery,.pin,#msg{background:#211e19b8;backdrop-filter:blur(18px);border:1px solid #fff4;border-radius:32px;box-shadow:0 4px 26px #0002}nav,#tools{display:flex;align-items:center;padding:4px}nav{bottom:max(24px,5%);left:50%;transform:translateX(-50%)}#tools{right:4%;top:5%}.arr{font:24px Arial;line-height:18px}#num{white-space:nowrap;font:12px Arial;letter-spacing:2px;color:#ead5ae;padding:0 6px}#spots{z-index:2}.pin{position:absolute;transform:translate(-50%,-50%);padding:6px 13px 6px 6px;pointer-events:auto;font-size:13px}.pin:before{content:'↑';display:inline-grid;place-items:center;width:25px;height:25px;background:#fff;color:#433727;border-radius:50%;margin-right:8px;font:18px Arial}.pin:hover{background:#342e24ef}#gallery{bottom:calc(max(24px,5%) + 64px);left:50%;transform:translateX(-50%);width:min(94%,665px);padding:14px;border-radius:20px;max-height:62vh;overflow:auto}#gallery:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:5px}#gallery button{background:#fff1;border-radius:10px}#gallery .on,#gallery button:hover{background:#efe1c8;color:#362f24}#msg{left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px}#quality{font:11px Arial;letter-spacing:2px}button svg{width:18px;height:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6}#all svg{margin-right:7px}
 @media(max-width:600px){button{padding:10px 8px}h1{font-size:25px}small{letter-spacing:1px}#tools button{padding:10px}#num{letter-spacing:1px}}
+
+#time{display:flex;background:#0002;border-radius:40px;padding:2px}
+#time button{font-size:13px;padding:9px 13px;color:#eee}
+#time [aria-pressed=true]{background:#f6e7c9;color:#332b22}
+#time #night[aria-pressed=true]{background:#d2deed;color:#172638}
+#fade{pointer-events:none;opacity:0}
+@media(max-width:540px){#tools{right:10px;top:16px}header{top:24px;left:14px}header small{letter-spacing:0;font-size:11px}#time button{padding:8px 9px}#tools>button{padding:8px}#tools svg{width:16px;height:16px}}
+@media(max-width:340px){header small{display:none}#tools{top:14px}header{top:10px}}
 </style>
-<canvas id="view"></canvas><div id="spots"></div><header><small>绿地东方　901　/　日景</small><h1 id="room"></h1><span id="quality"></span></header>
-<div id="tools"><button id="reset" title="回到初始视角" aria-label="回正"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/></svg></button><button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></div>
+<canvas id="view"></canvas><canvas id="fade"></canvas><div id="spots"></div><header><small>绿地东方　901　/　日夜漫游</small><h1 id="room"></h1><span id="quality"></span></header>
+<div id="tools"><div id="time" role="group" aria-label="日夜切换"><button id="day" aria-pressed="true">日景</button><button id="night" aria-pressed="false">深夜</button></div><button id="reset" title="回到初始视角" aria-label="回正"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/></svg></button><button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></div>
 <div id="gallery" hidden></div><nav><button id="prev" class="arr" aria-label="上一间">‹</button><span id="num"></span><button id="next" class="arr" aria-label="下一间">›</button><button id="all"><svg viewBox="0 0 24 24"><path d="M2 2h8v8H2zM14 2h8v8h-8zM2 14h8v8H2zM14 14h8v8h-8z"/></svg>空间</button><button id="play">▷ 自动漫游</button></nav><div id="msg">正在打开日景…</div>
 <script>
 const $=id=>document.getElementById(id), c=$('view'), g=c.getContext('webgl',{alpha:false,antialias:false}),pi=Math.PI;
@@ -28,22 +36,48 @@ function draw(){
 }
 function tick(now){if(auto&&loaded){yaw+=Math.min(50,now-frame)*.000115;dirty=true;if(now-start>9500)go(id%11+1,true)}frame=now;if(dirty&&loaded){draw();dirty=false}requestAnimationFrame(tick)}requestAnimationFrame(tick);
 function setAuto(on){auto=on;start=performance.now();$('play').textContent=on?'Ⅱ 暂停漫游':'▷ 自动漫游';$('play').classList.toggle('on',on)}
-function home(){yaw=angle(centers[id]);pitch=([5,7,10,11].includes(id)?-.29:-.13);zoom=.72;dirty=true}
-function request(n,w){let s=document.createElement('script');s.src='data/'+n+'-'+w+'.js';s.onload=()=>s.remove();s.onerror=()=>{s.remove();if(id===n&&!loaded){$('msg').hidden=false;$('msg').textContent='加载失败，请检查 data 文件夹'}};document.head.append(s)}
-function loadPano(n,w,url){if(id!==n||loaded>=w)return;let token=seq,im=new Image();im.onload=()=>{
+function home(){stopFade();yaw=angle(centers[id]);pitch=([5,7,10,11].includes(id)?-.29:-.13);zoom=.72;dirty=true}
+
+let nightMode=false,transition=false,fadeAnim;
+function chooseTime(value){
+ if(nightMode===value&&loaded===10880)return;
+ nightMode=value;resetInput();setAuto(false);
+ $('night').setAttribute('aria-pressed',String(value));$('day').setAttribute('aria-pressed',String(!value));
+ go(id,false,true)
+}
+$('day').onclick=()=>chooseTime(false);
+$('night').onclick=()=>chooseTime(true);
+function stopFade(){if(fadeAnim)fadeAnim.cancel();$('fade').width=1}
+function fade(){
+ const f=$('fade');f.width=c.width;f.height=c.height;
+ g.drawArrays(g.TRIANGLES,0,3);f.getContext('2d').drawImage(c,0,0);
+ fadeAnim=f.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-in-out'});
+ fadeAnim.onfinish=()=>{f.width=1}
+}
+function failed(token,w){
+ if(token!==seq)return;
+ if(loaded){$('quality').textContent='预览 · 点击当前模式重试';return}
+ $('msg').hidden=false;$('msg').textContent='加载失败，点此重试'
+}
+$('msg').onclick=()=>chooseTime(nightMode);
+function request(n,w){
+ let ticket=seq;
+ if(nightMode&&location.protocol!=='file:'){loadPano(n,w,'night/'+n+'-'+w+'.jpg',true);return}
+ let s=document.createElement('script');s.src=(nightMode?'night/':'data/')+n+'-'+w+'.js';s.onload=()=>s.remove();s.onerror=()=>{s.remove();failed(ticket,w)};document.head.append(s)}
+function loadPano(n,w,url,isNight=false){if(nightMode!==isNight||id!==n||loaded>=w)return;let token=seq,im=new Image();im.onload=()=>{
  if(token!==seq||loaded>=w)return;
  let max=g.getParameter(g.MAX_TEXTURE_SIZE),src=im;if(w>max){src=document.createElement('canvas');src.width=max;src.height=max/2;src.getContext('2d').drawImage(im,0,0,max,max/2)}
- if(tex)g.deleteTexture(tex);tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,src);
+ if(transition&&tex&&c.animate)fade();transition=false;if(tex)g.deleteTexture(tex);tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,src);
  loaded=w;dirty=true;c.style.opacity=1;$('msg').hidden=true;$('quality').textContent=w===2048?'预览 · 加载中':src.width+' × '+src.height;
  if(w===2048)setTimeout(()=>{if(token===seq)request(n,10880)},120)
-};im.src=url}
-function go(n,keep=false){if(!keep)setAuto(false);id=n;seq++;loaded=0;home();start=performance.now();$('gallery').hidden=true;$('room').textContent=names[n];$('quality').textContent='';$('num').textContent=('0'+id).slice(-2)+' / 11';c.style.opacity=.38;$('spots').replaceChildren();
+};im.onerror=()=>failed(token,w);im.src=url}
+function go(n,keep=false,same=false){stopFade();transition=same&&!!loaded;if(!keep)setAuto(false);id=n;seq++;loaded=0;if(!same)home();$('msg').hidden=true;start=performance.now();$('gallery').hidden=true;$('room').textContent=names[n];$('quality').textContent=nightMode?'加载深夜…':'加载日景…';$('num').textContent=('0'+id).slice(-2)+' / 11';c.style.opacity=transition?1:.38;$('spots').replaceChildren();
  links[n].forEach(([to])=>{let el=document.createElement('button');el.className='pin';el.textContent=names[to];el.hidden=true;el.onclick=()=>go(to);$('spots').append(el)});
  [...$('gallery').children].forEach((el,i)=>el.classList.toggle('on',i+1===n));request(n,2048)}
 names.forEach((name,i)=>{if(i){let el=document.createElement('button');el.textContent=name;el.onclick=()=>go(i);$('gallery').append(el)}});
 $('prev').onclick=()=>go(id===1?11:id-1);$('next').onclick=()=>go(id%11+1);$('play').onclick=()=>{$('gallery').hidden=true;setAuto(!auto)};$('all').onclick=()=>{setAuto(false);$('gallery').hidden=!$('gallery').hidden};$('reset').onclick=()=>{setAuto(false);home()};$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(!document.fullscreenEnabled)$('full').hidden=true;
 let fingers=[],mouse=null,pinchStart=null;
-function beginDrag(){setAuto(false);$('gallery').hidden=true}
+function beginDrag(){stopFade();setAuto(false);$('gallery').hidden=true}
 function panBy(dx,dy){
  const scale=zoom*1.8/innerHeight;
  yaw-=dx*scale;pitch=clamp(pitch+dy*scale,-1.56,1.56);dirty=true
